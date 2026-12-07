@@ -69,3 +69,8 @@ def test_summary_unknown_user_is_404(client):
 def test_summary_without_weight_is_400(client):
     user_id = client.post("/users", json=USER).json()["id"]
     assert client.get(f"/users/{user_id}/summary").status_code == 400
+
+def test_root_redirects_to_docs(client):
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/docs"
