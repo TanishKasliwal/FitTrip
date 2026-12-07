@@ -10,3 +10,8 @@ SessionLocal = sessionmaker(bind=engine)
 class Base(DeclarativeBase):
     """Every database model inherits from this."""
     pass
+
+def get_db():
+    """Give each request its own session, then close it."""
+    with SessionLocal() as session:
+        yield session
