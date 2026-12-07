@@ -13,7 +13,9 @@ from app.calculations import (
     calculate_tdee,
     daily_calorie_target,
 )
-from app.models import User, WeightLog
+
+from app.foods import nutrition_for
+from app.models import MealLog, User, WeightLog
 
 
 def create_user(
@@ -101,4 +103,56 @@ def get_summary(session: Session, user_id: int) -> dict:
         "tdee": tdee,
         "calorie_target": target,
         "macros": calculate_macros(target, weight, user.goal),
+    }
+def log_meal(
+    session: Session,
+    user_id: int,
+    food_name: str,
+    grams: float,
+    eaten_on: date | None = None,
+) -> MealLog:
+    """Record a meal, snapshotting its nutrition at the time of logging."""
+    user = session.get(User, user_id)
+    if user is None:
+        raise LookupError(f"No user with id {user_id}.")
+
+    nutrition = nutrition_for(food_name, grams)  # may raise ValueError / LookupError
+
+    entry = MealLog(
+        user_id=user_id,
+        food_name=food_name.strip().lower(),
+        grams=grams,
+        eaten_on=eaten_on or date.today(),
+        **nutrition,
+    )
+    session.add(entry)
+    session.commit()
+    session.refresh(entry)
+    return entry
+
+
+def get_daily_report(session: Session, user_id: int, day: date | None = None) -> dict:
+    """Compare what a user ate on a day against their targets."""
+    day = day or date.today()
+    summary = get_summary(session, user_id)  # raises LookupError / ValueError
+
+    meals = session.scalars(
+        select(MealLog)
+        .where(MealLog.user_id == user_id, MealLog.eaten_on == day)
+        .order_by(MealLog.id)
+    ).all()
+
+    keys = ("calories", "protein_g", "carbs_g", "fat_g")
+    eaten = {k: round(sum(getattr(m, k) for m in meals), 1) for k in keys}
+    target = {"calories": summary["calorie_target"], **summary["macros"]}
+
+    return {
+        "date": day,
+        "meals": [
+            {"food_name": m.food_name, "grams": m.grams, "calories": m.calories}
+            for m in meals
+        ],
+        "eaten": eaten,
+        "target": target,
+        "remaining_calories": round(target["calories"] - eaten["calories"], 1),
     }
