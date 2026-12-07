@@ -8,7 +8,7 @@ A personalized fitness platform that builds workout plans and budget-aware diet 
 
 - [x] BMI calculator with WHO categories
 - [x] BMR (Mifflin-St Jeor), TDEE and daily calorie target
-- [ ] Macro split (protein, carbs, fat) by goal
+- [x] Macro split (protein, carbs, fat) by goal
 - [ ] Calorie tracker (daily meal logging)
 - [ ] BMI and weight progress tracking with charts
 - [ ] Workout plan generator by body type, goal and days per week
