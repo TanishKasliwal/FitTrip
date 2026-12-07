@@ -1,0 +1,84 @@
+from contextlib import asynccontextmanager
+from datetime import date
+from typing import Literal
+
+from fastapi import Depends, FastAPI, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app import models  # noqa: F401  (registers the tables on Base)
+from app import services
+from app.database import Base, engine, get_db
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(engine)  # create tables on startup
+    yield
+
+
+app = FastAPI(title="FitTrip", lifespan=lifespan)
+
+
+# ---------- Schemas: the shape of JSON going in and out ----------
+
+class UserCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    sex: Literal["male", "female"]
+    age: int = Field(gt=0, lt=120)
+    height_cm: float = Field(gt=0, lt=300)
+    activity_level: Literal["sedentary", "light", "moderate", "active", "very_active"]
+    goal: Literal["lose", "maintain", "gain"]
+
+
+class UserOut(UserCreate):
+    id: int
+    model_config = {"from_attributes": True}
+
+
+class WeightIn(BaseModel):
+    weight_kg: float = Field(gt=0, lt=500)
+    logged_on: date | None = None
+
+
+class WeightOut(BaseModel):
+    id: int
+    user_id: int
+    weight_kg: float
+    logged_on: date
+    model_config = {"from_attributes": True}
+
+
+# ---------- Endpoints ----------
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.post("/users", response_model=UserOut, status_code=201)
+def create_user(payload: UserCreate, db: Session = Depends(get_db)):
+    try:
+        return services.create_user(db, **payload.model_dump())
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/users/{user_id}/weights", response_model=WeightOut, status_code=201)
+def add_weight(user_id: int, payload: WeightIn, db: Session = Depends(get_db)):
+    try:
+        return services.log_weight(db, user_id, payload.weight_kg, payload.logged_on)
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.get("/users/{user_id}/summary")
+def get_summary(user_id: int, db: Session = Depends(get_db)):
+    try:
+        return services.get_summary(db, user_id)
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
