@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from datetime import date
 from typing import Literal
+from fastapi.responses import RedirectResponse 
 
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -50,6 +51,9 @@ class WeightOut(BaseModel):
 
 
 # ---------- Endpoints ----------
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse(url="/docs")
 
 @app.get("/health")
 def health():
