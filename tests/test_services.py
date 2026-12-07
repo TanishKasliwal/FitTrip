@@ -2,7 +2,9 @@ from datetime import date
 
 import pytest
 
-from app.services import create_user, get_summary, log_weight
+from app.services import (
+    create_user, get_daily_report, get_summary, log_meal, log_weight,
+)
 
 
 def make_user(session, **overrides):
@@ -55,3 +57,34 @@ def test_summary_without_weight_raises(session):
     user = make_user(session)
     with pytest.raises(ValueError):
         get_summary(session, user.id)
+
+def test_log_meal_unknown_food(session):
+    user = make_user(session)
+    with pytest.raises(LookupError):
+        log_meal(session, user.id, "unicorn steak", 100)
+
+
+def test_daily_report_totals(session):
+    user = make_user(session)
+    log_weight(session, user.id, 70)
+    log_meal(session, user.id, "cooked rice", 200)
+    log_meal(session, user.id, "paneer", 100)
+
+    report = get_daily_report(session, user.id)
+
+    assert report["eaten"]["calories"] == pytest.approx(507.8)
+    assert report["eaten"]["protein_g"] == pytest.approx(23.4)
+    assert report["target"]["calories"] == 2094
+    assert report["remaining_calories"] == pytest.approx(1586.2)
+
+
+def test_daily_report_only_counts_that_day(session):
+    user = make_user(session)
+    log_weight(session, user.id, 70)
+    log_meal(session, user.id, "cooked rice", 200, eaten_on=date(2026, 12, 1))
+    log_meal(session, user.id, "paneer", 100, eaten_on=date(2026, 12, 2))
+
+    report = get_daily_report(session, user.id, date(2026, 12, 2))
+
+    assert len(report["meals"]) == 1
+    assert report["eaten"]["calories"] == pytest.approx(256.8)
