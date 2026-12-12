@@ -74,3 +74,25 @@ def test_root_redirects_to_docs(client):
     response = client.get("/", follow_redirects=False)
     assert response.status_code == 307
     assert response.headers["location"] == "/docs"
+
+def test_log_meal_and_daily_report(client):
+    user_id = client.post("/users", json=USER).json()["id"]
+    client.post(f"/users/{user_id}/weights", json={"weight_kg": 70})
+
+    meal = client.post(
+        f"/users/{user_id}/meals", json={"food_name": "cooked rice", "grams": 200}
+    )
+    assert meal.status_code == 201
+    assert meal.json()["calories"] == 251.0
+
+    report = client.get(f"/users/{user_id}/daily").json()
+    assert report["eaten"]["calories"] == 251.0
+    assert report["remaining_calories"] == pytest.approx(1843.0)
+
+
+def test_log_unknown_food_is_404(client):
+    user_id = client.post("/users", json=USER).json()["id"]
+    response = client.post(
+        f"/users/{user_id}/meals", json={"food_name": "unicorn steak", "grams": 100}
+    )
+    assert response.status_code == 404
