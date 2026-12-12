@@ -11,6 +11,7 @@ from app import models  # noqa: F401  (registers the tables on Base)
 from app import services
 from app.database import Base, engine, get_db
 
+from app.foods import FOODS
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -49,6 +50,23 @@ class WeightOut(BaseModel):
     logged_on: date
     model_config = {"from_attributes": True}
 
+class MealIn(BaseModel):
+    food_name: str = Field(min_length=1, max_length=100)
+    grams: float = Field(gt=0, lt=5000)
+    eaten_on: date | None = None
+
+
+class MealOut(BaseModel):
+    id: int
+    user_id: int
+    food_name: str
+    grams: float
+    calories: float
+    protein_g: float
+    carbs_g: float
+    fat_g: float
+    eaten_on: date
+    model_config = {"from_attributes": True}
 
 # ---------- Endpoints ----------
 @app.get("/", include_in_schema=False)
@@ -82,6 +100,32 @@ def add_weight(user_id: int, payload: WeightIn, db: Session = Depends(get_db)):
 def get_summary(user_id: int, db: Session = Depends(get_db)):
     try:
         return services.get_summary(db, user_id)
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.get("/foods")
+def list_foods():
+    return sorted(FOODS)
+
+
+@app.post("/users/{user_id}/meals", response_model=MealOut, status_code=201)
+def add_meal(user_id: int, payload: MealIn, db: Session = Depends(get_db)):
+    try:
+        return services.log_meal(
+            db, user_id, payload.food_name, payload.grams, payload.eaten_on
+        )
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.get("/users/{user_id}/daily")
+def daily_report(user_id: int, day: date | None = None, db: Session = Depends(get_db)):
+    try:
+        return services.get_daily_report(db, user_id, day)
     except LookupError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except ValueError as e:
