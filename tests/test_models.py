@@ -5,9 +5,6 @@ from sqlalchemy import select
 from app.models import User, WeightLog
 
 
-
-
-
 def make_user():
     return User(
         name="Asha", sex="female", age=22,

@@ -13,7 +13,6 @@ from app.calculations import (
     calculate_tdee,
     daily_calorie_target,
 )
-
 from app.foods import nutrition_for
 from app.models import MealLog, User, WeightLog
 
@@ -74,6 +73,14 @@ def log_weight(
     return entry
 
 
+def list_weights(session: Session, user_id: int) -> list[WeightLog]:
+    """Return a user's weight entries, oldest first."""
+    user = session.get(User, user_id)
+    if user is None:
+        raise LookupError(f"No user with id {user_id}.")
+    return list(user.weight_logs)  # already ordered by logged_on in the model
+
+
 def get_summary(session: Session, user_id: int) -> dict:
     """Combine a user's profile and latest weight into BMI, calories and macros."""
     user = session.get(User, user_id)
@@ -104,6 +111,8 @@ def get_summary(session: Session, user_id: int) -> dict:
         "calorie_target": target,
         "macros": calculate_macros(target, weight, user.goal),
     }
+
+
 def log_meal(
     session: Session,
     user_id: int,

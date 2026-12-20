@@ -38,6 +38,7 @@ class WeightLog(Base):
 
     user: Mapped["User"] = relationship(back_populates="weight_logs")
 
+
 class MealLog(Base):
     __tablename__ = "meal_logs"
 

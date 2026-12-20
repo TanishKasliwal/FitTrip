@@ -1,17 +1,19 @@
 from contextlib import asynccontextmanager
 from datetime import date
+from pathlib import Path
 from typing import Literal
-from fastapi.responses import RedirectResponse 
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app import models  # noqa: F401  (registers the tables on Base)
 from app import services
 from app.database import Base, engine, get_db
-
 from app.foods import FOODS
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -20,6 +22,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="FitTrip", lifespan=lifespan)
+
+STATIC_DIR = Path(__file__).parent / "static"
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 # ---------- Schemas: the shape of JSON going in and out ----------
@@ -50,6 +55,7 @@ class WeightOut(BaseModel):
     logged_on: date
     model_config = {"from_attributes": True}
 
+
 class MealIn(BaseModel):
     food_name: str = Field(min_length=1, max_length=100)
     grams: float = Field(gt=0, lt=5000)
@@ -68,10 +74,13 @@ class MealOut(BaseModel):
     eaten_on: date
     model_config = {"from_attributes": True}
 
+
 # ---------- Endpoints ----------
+
 @app.get("/", include_in_schema=False)
 def root():
-    return RedirectResponse(url="/docs")
+    return FileResponse(STATIC_DIR / "index.html")
+
 
 @app.get("/health")
 def health():
@@ -105,6 +114,7 @@ def get_summary(user_id: int, db: Session = Depends(get_db)):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+
 @app.get("/foods")
 def list_foods():
     return sorted(FOODS)
@@ -130,3 +140,11 @@ def daily_report(user_id: int, day: date | None = None, db: Session = Depends(ge
         raise HTTPException(status_code=404, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.get("/users/{user_id}/weights", response_model=list[WeightOut])
+def weight_history(user_id: int, db: Session = Depends(get_db)):
+    try:
+        return services.list_weights(db, user_id)
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))

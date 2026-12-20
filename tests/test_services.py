@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from app.services import (
-    create_user, get_daily_report, get_summary, log_meal, log_weight,
+    create_user, get_daily_report, get_summary, list_weights, log_meal, log_weight,
 )
 
 
@@ -58,6 +58,7 @@ def test_summary_without_weight_raises(session):
     with pytest.raises(ValueError):
         get_summary(session, user.id)
 
+
 def test_log_meal_unknown_food(session):
     user = make_user(session)
     with pytest.raises(LookupError):
@@ -88,3 +89,11 @@ def test_daily_report_only_counts_that_day(session):
 
     assert len(report["meals"]) == 1
     assert report["eaten"]["calories"] == pytest.approx(256.8)
+
+
+def test_list_weights_oldest_first(session):
+    user = make_user(session)
+    log_weight(session, user.id, 78, logged_on=date(2026, 12, 8))
+    log_weight(session, user.id, 80, logged_on=date(2026, 12, 1))
+
+    assert [w.weight_kg for w in list_weights(session, user.id)] == [80, 78]

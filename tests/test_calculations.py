@@ -1,7 +1,8 @@
 import pytest
 from app.calculations import (
     calculate_bmi, bmi_category,
-    calculate_bmr, calculate_tdee, daily_calorie_target, calculate_macros,
+    calculate_bmr, calculate_tdee, daily_calorie_target,
+    calculate_macros,
 )
 
 
@@ -22,7 +23,6 @@ def test_bmi_rejects_zero_height():
 ])
 def test_bmi_category(bmi, expected):
     assert bmi_category(bmi) == expected
-
 
 
 def test_bmr_male():
@@ -60,6 +60,7 @@ def test_calorie_target(goal, expected):
 
 def test_calorie_target_respects_safety_floor():
     assert daily_calorie_target(1500, "lose", "female") == 1200
+
 
 def test_macros_lose_goal():
     # protein: 2.0*70 = 140g (560 kcal)

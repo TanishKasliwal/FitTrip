@@ -19,6 +19,7 @@ def bmi_category(bmi: float) -> str:
     else:
         return "Obese"
 
+
 ACTIVITY_MULTIPLIERS = {
     "sedentary": 1.2,     # desk job, little exercise
     "light": 1.375,       # exercise 1-3 days/week

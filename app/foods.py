@@ -27,7 +27,7 @@ def nutrition_for(food_name: str, grams: float) -> dict:
     protein = per_100g["protein_g"] * factor
     carbs = per_100g["carbs_g"] * factor
     fat = per_100g["fat_g"] * factor
-    calories = 4 * protein + 4 * carbs + 9 * fat  # same 4/4/9 rule as Step 3
+    calories = 4 * protein + 4 * carbs + 9 * fat  # same 4/4/9 rule as macros
 
     return {
         "calories": round(calories, 1),
