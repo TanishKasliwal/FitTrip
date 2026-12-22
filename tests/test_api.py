@@ -14,27 +14,6 @@ USER = {
 }
 
 
-@pytest.fixture
-def client():
-    # StaticPool keeps one in-memory DB shared across the test's threads
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    Base.metadata.create_all(engine)
-    TestingSession = sessionmaker(bind=engine)
-
-    def override_get_db():
-        with TestingSession() as session:
-            yield session
-
-    app.dependency_overrides[get_db] = override_get_db
-    yield TestClient(app)
-    app.dependency_overrides.clear()
-    engine.dispose()
-
-
 def test_health(client):
     assert client.get("/health").json() == {"status": "ok"}
 
@@ -112,6 +91,10 @@ def test_weight_history_endpoint(client):
     assert [w["weight_kg"] for w in response.json()] == [80, 78]
 
 
-@pytest.mark.parametrize("path", ["/static/style.css", "/static/app.js", "/static/story.js"])
+@pytest.mark.parametrize("path", ["/static/style.css", "/static/app.js", "/static/story.js", "/static/onboard.js"])
 def test_frontend_assets_are_served(client, path):
     assert client.get(path).status_code == 200
+
+
+def test_static_files_are_revalidated_not_cached(client):
+    assert client.get("/static/style.css").headers["cache-control"] == "no-cache"
