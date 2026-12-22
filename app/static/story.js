@@ -1,7 +1,7 @@
 "use strict";
 /* Story mode: a tap-through recap of the user's trip. Uses helpers from app.js. */
 (function () {
-  const root = $("#story"), bars = $(".bars", root), stage = $(".stage", root), car = $(".car", root);
+  const root = $("#story"), bars = $(".bars", root), stage = $(".stage", root), slash = $(".slash", root);
   const DUR = 6500;
   let slides = [], i = 0, elapsed = 0, last = 0, paused = false, raf = 0, opener = null, downAt = 0;
 
@@ -12,7 +12,7 @@
     if (hi - lo < .5) { lo -= .25; hi += .25; }
     const X = k => 8 + k / (ws.length - 1) * 284, Y = v => 10 + (1 - (v - lo) / (hi - lo)) * 90;
     const d = ws.map((w, k) => (k ? "L" : "M") + X(k).toFixed(1) + " " + Y(w.weight_kg).toFixed(1)).join("");
-    return `<svg viewBox="0 0 300 110" class="spark" aria-hidden="true"><path class="draw" pathLength="1" d="${d}" fill="none" stroke="#ffb21e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${X(ws.length - 1).toFixed(1)}" cy="${Y(ys.at(-1)).toFixed(1)}" r="5" fill="#ffb21e"/></svg>`;
+    return `<svg viewBox="0 0 300 110" class="spark" aria-hidden="true"><path class="draw" pathLength="1" d="${d}" fill="none" stroke="#ff1744" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${X(ws.length - 1).toFixed(1)}" cy="${Y(ys.at(-1)).toFixed(1)}" r="5" fill="#ff1744"/></svg>`;
   }
 
   function build(s, ws, week) {
@@ -27,22 +27,21 @@
         ? `<div class="sl"><h2>One weigh-in so far</h2><p>You are at ${wN.weight_kg} kg. Log again in a few days and your line will start to draw itself.</p></div>`
         : `<div class="sl"><div class="big"><span class="cu" data-dec="1" data-to="${Math.abs(delta).toFixed(1)}">0</span><small> kg</small></div><h2>${Math.abs(delta) < .05 ? "Holding steady" : delta < 0 ? "Down since you started" : "Up since you started"}</h2>${spark(ws)}<p>${w0.weight_kg} kg on ${short(w0.logged_on)}, ${wN.weight_kg} kg now.</p></div>`,
 
-      () => `<div class="sl"><h2>${t.meals.length ? "Today's fuel" : "The tank is empty"}</h2><div class="gwrap">${calorieGauge(t.eaten.calories, target)}</div><p>${t.meals.length ? `${nf(t.eaten.calories)} of ${nf(target)} kcal so far, across ${t.meals.length} ${t.meals.length === 1 ? "meal" : "meals"}.` : "Nothing logged yet today. Your first meal moves the needle."}</p></div>`,
+      () => `<div class="sl"><h2>${t.meals.length ? "Today's energy" : "Nothing logged yet"}</h2><div class="gwrap">${calorieGauge(t.eaten.calories, target)}</div><p>${t.meals.length ? `${nf(t.eaten.calories)} of ${nf(target)} kcal so far, across ${t.meals.length} ${t.meals.length === 1 ? "meal" : "meals"}.` : "Nothing logged yet today. Your first meal lights up the ring."}</p></div>`,
 
       () => {
         const cols = week.map(d => `<div class="wb ${d.date === today() ? "now" : ""}"><i style="--h:${(Math.min(d.eaten.calories / (target * 1.3), 1) * 100).toFixed(1)}%"></i><span>${parse(d.date).toLocaleDateString(undefined, { weekday: "narrow" })}</span></div>`).join("");
         return `<div class="sl">${logged.length ? `<div class="big"><span class="cu" data-to="${Math.round(avg)}">0</span><small> kcal a day</small></div><h2>Your average this week</h2>` : `<h2>A fresh week</h2>`}<div class="week">${cols}</div><p>${logged.length ? `You logged ${logged.length} of the last 7 days. The dashed line is your goal.` : "No meals logged in the last 7 days. Start today and this chart fills itself."}</p></div>`;
       },
 
-      () => `<div class="sl"><h2>Your daily plan</h2><div class="gwrap sm">${bmiGauge(s.bmi, s.bmi_category)}</div><p>${nf(s.calorie_target)} kcal a day: ${s.macros.protein_g} g protein, ${s.macros.carbs_g} g carbs and ${s.macros.fat_g} g fat.</p></div>`,
+      () => `<div class="sl"><h2>Your daily plan</h2><div class="gwrap">${bmiGauge(s.bmi, s.bmi_category)}</div><p>${nf(s.calorie_target)} kcal a day: ${s.macros.protein_g} g protein, ${s.macros.carbs_g} g carbs and ${s.macros.fat_g} g fat.</p></div>`,
 
-      () => `<div class="sl"><h2>Keep the needle moving.</h2><p>Every meal you log and every weigh-in adds to this story.</p><div class="acts"><button class="btn" data-sact="meals">Log a meal</button><button class="ghost" data-sact="close">Close</button></div></div>`,
+      () => `<div class="sl"><h2>Keep the ring glowing.</h2><p>Every meal you log and every weigh-in adds to this story.</p><div class="acts"><button class="btn" data-sact="meals">Log a meal</button><button class="ghost" data-sact="close">Close</button></div></div>`,
     ];
   }
 
   function play(sl) {
-    sl.querySelectorAll(".needle").forEach(n => { n.style.transform = `rotate(${n.dataset.a}deg)`; });
-    sl.querySelectorAll(".fill,.draw").forEach(p => { p.style.strokeDashoffset = 0; });
+    sl.querySelectorAll(".draw").forEach(p => { p.style.strokeDashoffset = 0; });
     sl.querySelectorAll(".cu").forEach(el => countUp(el, Number(el.dataset.to), Number(el.dataset.dec || 0)));
   }
 
@@ -61,7 +60,7 @@
     const final = i === slides.length - 1, auto = !reduced();
     const p = final ? 1 : auto ? Math.min(elapsed / DUR, 1) : 0;
     bars.children[i].firstElementChild.style.width = p * 100 + "%";
-    car.style.setProperty("--p", ((i + p) / slides.length).toFixed(4));
+    slash.style.setProperty("--p", ((i + p) / slides.length).toFixed(4));
     if (!final && auto && p >= 1) go(i + 1);
     raf = requestAnimationFrame(tick);
   }
