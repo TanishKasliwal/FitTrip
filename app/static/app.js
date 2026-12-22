@@ -55,56 +55,39 @@ function countUp(el, to, dec = 0, ms = 1100) {
   })(t0);
 }
 
-/* ---------- gauges ---------- */
+/* ---------- HUD ring and bars ---------- */
 const pol = (cx, cy, r, a) => { const t = a * Math.PI / 180; return [cx + r * Math.sin(t), cy - r * Math.cos(t)]; };
-const arc = (cx, cy, r, a0, a1) => {
-  const [x0, y0] = pol(cx, cy, r, a0), [x1, y1] = pol(cx, cy, r, a1);
-  return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
-};
-const A0 = -120, A1 = 120;
+const SEGS = 72;
+
+function ringSVG(frac, inner, over, step = 14) {
+  const lit = Math.round(Math.min(Math.max(frac, 0), 1) * SEGS);
+  let segs = "";
+  for (let k = 0; k < SEGS; k++) {
+    const a = k * 360 / SEGS, [x0, y0] = pol(130, 130, 100, a), [x1, y1] = pol(130, 130, 120, a);
+    segs += `<line class="seg${k < lit ? " on" : ""}" style="--d:${k * step}ms" x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}"/>`;
+  }
+  return `<svg class="ring${over ? " over" : ""}" viewBox="0 0 260 260" role="img">${segs}<circle class="thin" cx="130" cy="130" r="92"/><circle class="orbit" cx="130" cy="130" r="84"/>${inner}</svg>`;
+}
 
 function calorieGauge(eaten, target) {
-  const max = target * 1.2, ang = v => A0 + (A1 - A0) * Math.min(Math.max(v, 0) / max, 1);
-  const aT = ang(target), aE = ang(eaten), over = eaten > target;
-  let ticks = "";
-  for (let i = 0; i <= 12; i++) {
-    const a = A0 + (A1 - A0) * i / 12, major = i % 5 === 0;
-    const [x0, y0] = pol(150, 150, major ? 90 : 98, a), [x1, y1] = pol(150, 150, 108, a);
-    ticks += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${i > 10 ? "#ff5a47" : "#8fa3b3"}" stroke-width="${major ? 2.5 : 1.5}"/>`;
-    if (major) { const [tx, ty] = pol(150, 150, 74, a); ticks += `<text class="tl" x="${tx.toFixed(1)}" y="${(ty + 4).toFixed(1)}" text-anchor="middle">${nf(i * target / 10)}</text>`; }
-  }
-  const left = Math.round(target - eaten);
-  return `<svg viewBox="0 0 300 250" role="img" aria-label="${nf(eaten)} of ${nf(target)} calories eaten today">
-    <path d="${arc(150, 150, 120, A0, aT)}" fill="none" stroke="#223a4b" stroke-width="10" stroke-linecap="round"/>
-    <path d="${arc(150, 150, 120, aT, A1)}" fill="none" stroke="#4a2623" stroke-width="10" stroke-linecap="round"/>
-    ${eaten > 0 ? `<path class="fill" pathLength="1" d="${arc(150, 150, 120, A0, Math.min(aE, aT))}" fill="none" stroke="#ffb21e" stroke-width="10" stroke-linecap="round"/>` : ""}
-    ${over ? `<path class="fill" style="transition-delay:.9s" pathLength="1" d="${arc(150, 150, 120, aT, aE)}" fill="none" stroke="#ff5a47" stroke-width="10" stroke-linecap="round"/>` : ""}
-    ${ticks}
-    <g class="needle" data-a="${aE}" style="transform:rotate(${A0}deg)"><line x1="150" y1="156" x2="150" y2="50" stroke="#ffb21e" stroke-width="3" stroke-linecap="round"/></g>
-    <circle cx="150" cy="150" r="10" fill="#ffb21e"/><circle cx="150" cy="150" r="4" fill="#0e1a24"/>
-    <text class="gv" x="150" y="206" text-anchor="middle"><tspan class="cu" data-to="${Math.round(eaten)}">0</tspan></text>
-    <text class="gt" x="150" y="224" text-anchor="middle">calories eaten</text>
-    <text class="gt" x="150" y="242" text-anchor="middle" fill="${over ? "#ff5a47" : "#8fa3b3"}" style="${over ? "fill:#ff5a47" : ""}">${over ? nf(-left) + " over your " + nf(target) + " goal" : nf(left) + " left of " + nf(target)}</text>
-  </svg>`;
+  const over = eaten > target, left = Math.round(target - eaten);
+  return ringSVG(eaten / target, `<text class="gv" x="130" y="136" text-anchor="middle"><tspan class="cu" data-to="${Math.round(eaten)}">0</tspan></text>
+    <text class="gt" x="130" y="158" text-anchor="middle">calories eaten</text>
+    <text class="gt${over ? " bad" : ""}" x="130" y="178" text-anchor="middle">${over ? nf(-left) + " over goal" : nf(left) + " left of " + nf(target)}</text>`, over);
 }
 
 function bmiGauge(bmi, cat) {
-  const lo = 15, hi = 40, ang = v => A0 + (A1 - A0) * (Math.min(Math.max(v, lo), hi) - lo) / (hi - lo);
-  const zones = [[lo, 18.5, "#4fb3ff"], [18.5, 25, "#35d6a8"], [25, 30, "#ffb21e"], [30, hi, "#ff5a47"]]
-    .map(([a, b, c]) => `<path d="${arc(100, 100, 74, ang(a) + .8, ang(b) - .8)}" fill="none" stroke="${c}" stroke-width="9"/>`).join("");
-  return `<svg viewBox="0 0 200 190" role="img" aria-label="BMI ${bmi}, ${cat}">
-    ${zones}
-    <g class="needle sm" data-a="${ang(bmi)}" style="transform:rotate(${A0}deg)"><line x1="100" y1="104" x2="100" y2="40" stroke="#e9eef2" stroke-width="2.5" stroke-linecap="round"/></g>
-    <circle cx="100" cy="100" r="7" fill="#e9eef2"/><circle cx="100" cy="100" r="3" fill="#0e1a24"/>
-    <text class="gv" style="font-size:34px" x="100" y="150" text-anchor="middle"><tspan class="cu" data-dec="1" data-to="${bmi}">0</tspan></text>
-    <text class="gt" x="100" y="170" text-anchor="middle">BMI, ${esc(cat.toLowerCase())}</text>
-  </svg>`;
+  const pct = (Math.min(Math.max(bmi, 15), 40) - 15) / 25 * 100;
+  const mark = v => `<span style="left:${((v - 15) / 25 * 100).toFixed(1)}%">${v}</span>`;
+  return `<div class="bmi"><div class="bn"><strong><span class="cu" data-dec="1" data-to="${bmi}">0</span></strong><span>${esc(cat)}</span></div>
+    <div class="scale" role="img" aria-label="BMI ${bmi}, ${esc(cat)}"><i class="mk" style="--l:${pct.toFixed(1)}%"></i></div>
+    <div class="marks">${mark(18.5)}${mark(25)}${mark(30)}</div></div>`;
 }
 
-function tube(label, eaten, target, color) {
+function mac(label, eaten, target, color) {
   const p = Math.min(eaten / Math.max(target, 1), 1) * 100;
-  return `<div class="tube"><div class="bar" aria-hidden="true"><i style="--h:${p.toFixed(1)}%;background:${color}"></i></div>
-    <strong class="num">${nf(eaten)} g</strong><span>${label}</span><small>of ${nf(target)} g</small></div>`;
+  return `<div class="mac"><div class="mh"><span>${label}</span><strong class="num">${nf(eaten)} <small>/ ${nf(target)} g</small></strong></div>
+    <div class="mbar"><i style="--w:${p.toFixed(1)}%;--c:${color}"></i></div></div>`;
 }
 
 /* ---------- weight chart ---------- */
@@ -129,13 +112,13 @@ function chart(ws) {
     grid += `<line class="gl" x1="${g.L}" x2="${g.W - g.R}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/><text class="ax" x="${g.L - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end">${v.toFixed(1)}</text>`;
   }
   return `<div class="chart"><svg viewBox="0 0 ${g.W} ${g.H}" role="img" aria-label="Weight over time">
-    <defs><linearGradient id="wf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb21e" stop-opacity=".35"/><stop offset="1" stop-color="#ffb21e" stop-opacity="0"/></linearGradient></defs>
+    <defs><linearGradient id="wf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff1744" stop-opacity=".35"/><stop offset="1" stop-color="#ff1744" stop-opacity="0"/></linearGradient></defs>
     ${grid}
     <path d="${line}L${pts.at(-1)[0].toFixed(1)} ${base}L${g.L} ${base}Z" fill="url(#wf)"/>
-    <path class="draw" pathLength="1" d="${line}" fill="none" stroke="#ffb21e" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path class="draw" pathLength="1" d="${line}" fill="none" stroke="#ff1744" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
     <text class="ax" x="${g.L}" y="${g.H - 8}">${short(ws[0].logged_on)}</text>
     <text class="ax" x="${g.W - g.R}" y="${g.H - 8}" text-anchor="end">${short(ws.at(-1).logged_on)}</text>
-    <g class="cross"><line y1="${g.T}" y2="${base}" stroke="#8fa3b3" stroke-dasharray="3 4"/><circle r="5" fill="#ffb21e" stroke="#0e1a24" stroke-width="2"/></g>
+    <g class="cross"><line y1="${g.T}" y2="${base}" stroke="#9a8f95" stroke-dasharray="3 4"/><circle r="5" fill="#ff1744" stroke="#07070a" stroke-width="2"/></g>
   </svg><div class="tip"></div></div>`;
 }
 
@@ -168,18 +151,27 @@ const mealRow = m => `<div class="row"><span>${esc(cap(m.food_name))} <small>${n
 
 async function viewToday() {
   const s = state.summary, d = await api(`/users/${state.id}/daily?day=${today()}`);
-  const first = s.name.split(" ")[0];
+  const first = s.name.split(" ")[0], e = d.eaten, t = d.target;
   view.innerHTML = `
-    <header class="head"><div><h1>${greet()}, ${esc(first)}</h1><p class="sub">${new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</p></div>
+    <header class="head"><div><h1>${greet()}, ${esc(first)}</h1><p class="sub"><span class="tag">今日</span>${new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</p></div>
       <div class="acts"><button class="ghost" data-story>Play your story</button><button class="btn" data-go="meals">Log a meal</button></div></header>
-    <section class="cluster" aria-label="Today at a glance">
-      <div>${bmiGauge(s.bmi, s.bmi_category)}</div>
-      <div class="g-main">${calorieGauge(d.eaten.calories, d.target.calories)}</div>
-      <div class="tubes">${tube("Protein", d.eaten.protein_g, d.target.protein_g, "#4fb3ff")}${tube("Carbs", d.eaten.carbs_g, d.target.carbs_g, "#35d6a8")}${tube("Fat", d.eaten.fat_g, d.target.fat_g, "#ffd166")}</div>
+    <section class="panel hero" aria-label="Today at a glance">
+      <div class="g-main">${calorieGauge(e.calories, t.calories)}</div>
+      <div class="hud">
+        <div class="stats">
+          <div><small>Left</small><strong class="num">${nf(Math.max(t.calories - e.calories, 0))}</strong></div>
+          <div><small>Goal</small><strong class="num">${nf(t.calories)}</strong></div>
+          <div><small>Meals</small><strong class="num">${d.meals.length}</strong></div>
+        </div>
+        ${mac("Protein", e.protein_g, t.protein_g, "#ff1744")}${mac("Carbs", e.carbs_g, t.carbs_g, "#f3f3f6")}${mac("Fat", e.fat_g, t.fat_g, "#ff8a9b")}
+      </div>
     </section>
     <div class="cols">
       <section class="panel"><h2>Weight over time</h2>${chart(state.weights)}</section>
-      <section class="panel"><h2>Today's meals</h2>${d.meals.length ? d.meals.map(mealRow).join("") : `<p class="empty">Nothing logged yet. Add your first meal to move the needle.</p>`}</section>
+      <div class="stack">
+        <section class="panel"><h2>Body mass index</h2>${bmiGauge(s.bmi, s.bmi_category)}</section>
+        <section class="panel"><h2>Today's meals</h2>${d.meals.length ? d.meals.map(mealRow).join("") : `<p class="empty">Nothing logged yet. Add your first meal to light up the ring.</p>`}</section>
+      </div>
     </div>`;
   bindChart(state.weights);
 }
@@ -253,18 +245,10 @@ async function viewProfile() {
 
 const views = { today: viewToday, meals: viewMeals, weight: viewWeight, profile: viewProfile };
 
-let ignited = false;
 function animate() {
-  const needles = view.querySelectorAll(".needle");
-  const settle = () => needles.forEach(n => { n.style.transform = `rotate(${n.dataset.a}deg)`; });
   requestAnimationFrame(() => requestAnimationFrame(() => {
     view.classList.add("go");
-    view.querySelectorAll(".fill,.draw").forEach(p => { p.style.strokeDashoffset = 0; });
-    if (!ignited && needles.length && !reduced()) {
-      ignited = true;   // like a car starting up: needles sweep to the top, then settle
-      needles.forEach(n => { n.style.transform = `rotate(${A1}deg)`; });
-      setTimeout(settle, 1000);
-    } else settle();
+    view.querySelectorAll(".draw").forEach(p => { p.style.strokeDashoffset = 0; });
   }));
   view.querySelectorAll(".cu").forEach(el => countUp(el, Number(el.dataset.to), Number(el.dataset.dec || 0)));
 }
@@ -284,6 +268,7 @@ async function render() {
 
 function resetProfile(msg) {
   store.del("fittrip_user"); state.id = null;
+  if (window.resetOnboard) resetOnboard();
   $("#app").hidden = true; $("#onboard").hidden = false;
   if (msg) toast(msg, true);
 }
