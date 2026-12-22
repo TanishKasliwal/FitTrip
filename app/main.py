@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app import models  # noqa: F401  (registers the tables on Base)
 from app import services
 from app.database import Base, engine, get_db
+from app.demo import seed_demo
 from app.foods import FOODS
 
 
@@ -24,7 +25,16 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="FitTrip", lifespan=lifespan)
 
 STATIC_DIR = Path(__file__).parent / "static"
-app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+class NoCacheStatic(StaticFiles):
+    """Serve static files but make browsers re-check them, so edits show up on refresh."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/static", NoCacheStatic(directory=STATIC_DIR), name="static")
 
 
 # ---------- Schemas: the shape of JSON going in and out ----------
@@ -85,6 +95,12 @@ def root():
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.post("/demo", status_code=201)
+def create_demo(db: Session = Depends(get_db)):
+    """Create a demo profile with sample weights and meals, so the app can be explored at once."""
+    return {"id": seed_demo(db).id}
 
 
 @app.post("/users", response_model=UserOut, status_code=201)
